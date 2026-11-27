@@ -7,7 +7,7 @@ pub struct GpuContext {
 }
 
 impl GpuContext {
-    pub async fn new(target: impl Into<wgpu::SurfaceTarget<'static>>, size: (u32, u32)) -> Self {
+    pub async fn new(window: impl Into<wgpu::SurfaceTarget<'static>>, size: (u32, u32)) -> Self {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             flags: Default::default(),
@@ -16,7 +16,7 @@ impl GpuContext {
             display: None,
         });
 
-        let surface = instance.create_surface(target).unwrap();
+        let surface = instance.create_surface(window).unwrap();
 
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {

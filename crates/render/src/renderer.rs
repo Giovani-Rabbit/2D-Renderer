@@ -10,8 +10,8 @@ pub enum FrameStatus {
 }
 
 impl Renderer {
-    pub async fn new(target: impl Into<wgpu::SurfaceTarget<'static>>, size: (u32, u32)) -> Self {
-        let ctx = GpuContext::new(target, size).await;
+    pub async fn new(window: impl Into<wgpu::SurfaceTarget<'static>>, size: (u32, u32)) -> Self {
+        let ctx = GpuContext::new(window, size).await;
         Self { ctx }
     }
 
