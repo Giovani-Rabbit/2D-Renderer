@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use render::Renderer;
+use render::{FrameStatus, Renderer};
 use winit::{
     application::ApplicationHandler,
     event::{KeyEvent, WindowEvent},
@@ -52,17 +52,23 @@ impl ApplicationHandler for App {
         _window_id: winit::window::WindowId,
         event: winit::event::WindowEvent,
     ) {
-        let state = self.renderer.as_mut().unwrap();
+        let (Some(window), Some(renderer)) = (&self.window, &mut self.renderer) else {
+            return;
+        };
+
         match event {
             WindowEvent::CloseRequested => {
                 println!("The close button was pressed; stopping");
                 event_loop.exit();
             }
             WindowEvent::RedrawRequested => {
-                state.render();
+                if let FrameStatus::SurfaceLost = renderer.render() {
+                    renderer.recreate_surface(window.clone());
+                }
+                window.request_redraw();
             }
             WindowEvent::Resized(size) => {
-                state.resize(size.width, size.height);
+                renderer.resize(size.width, size.height);
             }
             WindowEvent::KeyboardInput {
                 event:
