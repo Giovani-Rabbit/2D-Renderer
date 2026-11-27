@@ -5,5 +5,3 @@ edition = "2024"
 
 [dependencies]
 wgpu = "30.0.0"
-winit = { version = "0.30.8" }
-pollster = "0.4"
