@@ -1,4 +1,4 @@
 mod context;
 mod renderer;
 
-pub use renderer::{FrameStatus, Renderer};
+pub use renderer::Renderer;

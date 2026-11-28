@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use render::{FrameStatus, Renderer};
+use render::Renderer;
 use winit::{
     application::ApplicationHandler,
     event::{KeyEvent, WindowEvent},
@@ -62,9 +62,7 @@ impl ApplicationHandler for App {
                 event_loop.exit();
             }
             WindowEvent::RedrawRequested => {
-                if let FrameStatus::SurfaceLost = renderer.render() {
-                    renderer.recreate_surface(window.clone());
-                }
+                renderer.run();
                 window.request_redraw();
             }
             WindowEvent::Resized(size) => {

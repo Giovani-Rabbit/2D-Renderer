@@ -1,34 +1,63 @@
+use std::sync::Arc;
+
 use crate::context::GpuContext;
 
 pub struct Renderer {
     ctx: GpuContext,
+    target: Arc<dyn wgpu::DisplayAndWindowHandle>, // guarda janela + display juntos, para poder recriar a surface depois
 }
 
-pub enum FrameStatus {
-    Ok,
+enum FrameStatus {
+    Drawn,
+    Skipped,
     SurfaceLost,
 }
 
 impl Renderer {
-    pub async fn new(window: impl Into<wgpu::SurfaceTarget<'static>>, size: (u32, u32)) -> Self {
-        let ctx = GpuContext::new(window, size).await;
-        Self { ctx }
+    pub async fn new<W>(window: Arc<W>, size: (u32, u32)) -> Self
+    where
+        W: wgpu::DisplayAndWindowHandle + 'static,
+    {
+        let target: Arc<dyn wgpu::DisplayAndWindowHandle> = window;
+        let ctx = GpuContext::new(Self::surface_target(&target), size).await;
+        Self { ctx, target }
     }
 
-    pub fn render(&mut self) -> FrameStatus {
+    fn surface_target(t: &Arc<dyn wgpu::DisplayAndWindowHandle>) -> wgpu::SurfaceTarget<'static> {
+        wgpu::SurfaceTarget::DisplayAndWindow(Box::new(t.clone()))
+    }
+
+    pub fn run(&mut self) {
+        match self.render() {
+            FrameStatus::Drawn | FrameStatus::Skipped => {}
+            FrameStatus::SurfaceLost => {
+                self.ctx
+                    .recreate_surface(Self::surface_target(&self.target));
+            }
+        }
+    }
+
+    fn render(&mut self) -> FrameStatus {
         let surface_texture = match self.ctx.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(surface_texture) => surface_texture,
-            wgpu::CurrentSurfaceTexture::Suboptimal(surface_texture) => surface_texture,
-            wgpu::CurrentSurfaceTexture::Occluded
-            | wgpu::CurrentSurfaceTexture::Timeout
-            | wgpu::CurrentSurfaceTexture::Validation => return FrameStatus::SurfaceLost,
+            wgpu::CurrentSurfaceTexture::Success(t)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+
             wgpu::CurrentSurfaceTexture::Outdated => {
                 self.ctx
                     .surface
                     .configure(&self.ctx.device, &self.ctx.config);
-                return FrameStatus::Ok;
+                return FrameStatus::Skipped;
             }
+            wgpu::CurrentSurfaceTexture::Occluded | wgpu::CurrentSurfaceTexture::Timeout => {
+                return FrameStatus::Skipped;
+            }
+
             wgpu::CurrentSurfaceTexture::Lost => return FrameStatus::SurfaceLost,
+
+            wgpu::CurrentSurfaceTexture::Validation => {
+                log::error!("surface validation error");
+                return FrameStatus::Skipped;
+            }
         };
 
         let texture_view = surface_texture
@@ -64,7 +93,7 @@ impl Renderer {
         self.ctx.queue.submit(std::iter::once(encoder.finish()));
         self.ctx.queue.present(surface_texture);
 
-        FrameStatus::Ok
+        FrameStatus::Drawn
     }
 
     pub fn resize(&mut self, w: u32, h: u32) {

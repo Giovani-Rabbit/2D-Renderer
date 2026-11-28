@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 wgpu = "30.0.0"
+log = { workspace = true }
