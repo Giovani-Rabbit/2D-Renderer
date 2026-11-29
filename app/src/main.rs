@@ -9,6 +9,11 @@ use winit::{
     window::Window,
 };
 
+use crate::{demo_ui::DemoUi, egui_host::EguiHost};
+
+mod demo_ui;
+mod egui_host;
+
 fn main() {
     let event_loop = EventLoop::new().unwrap();
     event_loop.set_control_flow(ControlFlow::Poll);
@@ -21,6 +26,8 @@ fn main() {
 struct App {
     renderer: Option<Renderer>,
     window: Option<Arc<Window>>,
+    egui: Option<EguiHost>,
+    demo: DemoUi,
 }
 
 impl App {
@@ -42,6 +49,7 @@ impl ApplicationHandler for App {
         let size = window.inner_size();
         let renderer = pollster::block_on(Renderer::new(window.clone(), (size.width, size.height)));
 
+        self.egui = Some(EguiHost::new(&window));
         self.window = Some(window);
         self.renderer = Some(renderer);
     }
@@ -52,9 +60,15 @@ impl ApplicationHandler for App {
         _window_id: winit::window::WindowId,
         event: winit::event::WindowEvent,
     ) {
-        let (Some(window), Some(renderer)) = (&self.window, &mut self.renderer) else {
+        let (Some(window), Some(renderer), Some(egui)) =
+            (&self.window, &mut self.renderer, &mut self.egui)
+        else {
             return;
         };
+
+        let demo = &mut self.demo;
+
+        egui.on_event(&window, &event);
 
         match event {
             WindowEvent::CloseRequested => {
@@ -62,7 +76,11 @@ impl ApplicationHandler for App {
                 event_loop.exit();
             }
             WindowEvent::RedrawRequested => {
-                renderer.run();
+                let (frame, _repaint) = egui.run(window, |ui| {
+                    demo.show(ui.ctx());
+                });
+
+                renderer.run(frame);
                 window.request_redraw();
             }
             WindowEvent::Resized(size) => {

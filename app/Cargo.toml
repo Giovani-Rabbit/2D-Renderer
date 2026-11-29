@@ -6,4 +6,6 @@ edition = "2024"
 [dependencies]
 render = { path = "../crates/render" }
 winit = { version = "0.30.8" }
+egui = "0.36"
+egui-winit = "0.36"
 pollster = "0.4"

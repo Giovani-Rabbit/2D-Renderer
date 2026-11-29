@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
-use crate::context::GpuContext;
+use crate::{EguiPass, context::GpuContext, gui::EguiFrame};
 
 pub struct Renderer {
     ctx: GpuContext,
     target: Arc<dyn wgpu::DisplayAndWindowHandle>, // guarda janela + display juntos, para poder recriar a surface depois
+    egui: EguiPass,
 }
 
 enum FrameStatus {
@@ -20,15 +21,17 @@ impl Renderer {
     {
         let target: Arc<dyn wgpu::DisplayAndWindowHandle> = window;
         let ctx = GpuContext::new(Self::surface_target(&target), size).await;
-        Self { ctx, target }
+        let egui = EguiPass::new(&ctx.device, ctx.config.format);
+
+        Self { ctx, target, egui }
     }
 
     fn surface_target(t: &Arc<dyn wgpu::DisplayAndWindowHandle>) -> wgpu::SurfaceTarget<'static> {
         wgpu::SurfaceTarget::DisplayAndWindow(Box::new(t.clone()))
     }
 
-    pub fn run(&mut self) {
-        match self.render() {
+    pub fn run(&mut self, mut ui: EguiFrame) {
+        match self.render(&mut ui) {
             FrameStatus::Drawn | FrameStatus::Skipped => {}
             FrameStatus::SurfaceLost => {
                 self.ctx
@@ -37,7 +40,7 @@ impl Renderer {
         }
     }
 
-    fn render(&mut self) -> FrameStatus {
+    fn render(&mut self, ui: &mut EguiFrame) -> FrameStatus {
         let surface_texture = match self.ctx.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t)
             | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -79,7 +82,7 @@ impl Renderer {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLUE),
+                        load: wgpu::LoadOp::Clear(wgpu::Color::WHITE),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
@@ -89,6 +92,9 @@ impl Renderer {
                 multiview_mask: None,
             });
         }
+
+        self.egui
+            .render_pass(&self.ctx, &surface_texture, &mut encoder, ui);
 
         self.ctx.queue.submit(std::iter::once(encoder.finish()));
         self.ctx.queue.present(surface_texture);
