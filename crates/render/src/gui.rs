@@ -31,21 +31,17 @@ impl EguiPass {
         surface_texture: &wgpu::SurfaceTexture,
         encoder: &mut wgpu::CommandEncoder,
         ui: &mut EguiFrame,
-    ) {
+    ) -> Vec<wgpu::CommandBuffer> {
         self.upload_textures(&ctx.device, &ctx.queue, &ui);
 
-        let extra = self.record(
+        self.record(
             &ctx.device,
             &ctx.queue,
             encoder,
             &surface_texture.texture,
             [ctx.config.width, ctx.config.height],
             ui,
-        );
-
-        ctx.queue.submit(extra);
-
-        self.free_textures(ui);
+        )
     }
 
     fn upload_textures(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &EguiFrame) {
@@ -110,7 +106,7 @@ impl EguiPass {
         for id in &frame.textures_delta.free {
             self.renderer.free_texture(id);
         }
-        // marca o delta como tratado, senão o Drop do egui dá panic
+
         frame.textures_delta.clear();
     }
 }

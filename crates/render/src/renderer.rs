@@ -93,11 +93,16 @@ impl Renderer {
             });
         }
 
-        self.egui
+        let extra = self
+            .egui
             .render_pass(&self.ctx, &surface_texture, &mut encoder, ui);
 
-        self.ctx.queue.submit(std::iter::once(encoder.finish()));
+        self.ctx
+            .queue
+            .submit(extra.into_iter().chain(std::iter::once(encoder.finish())));
         self.ctx.queue.present(surface_texture);
+
+        self.egui.free_textures(ui);
 
         FrameStatus::Drawn
     }
