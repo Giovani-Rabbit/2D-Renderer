@@ -1,4 +1,4 @@
-pub struct DemoUi {
+pub struct SettingsUi {
     value: f32,
     enabled: bool,
     clicks: u32,
@@ -6,7 +6,7 @@ pub struct DemoUi {
     color: [f32; 3],
 }
 
-impl Default for DemoUi {
+impl Default for SettingsUi {
     fn default() -> Self {
         Self {
             value: 0.5,
@@ -18,14 +18,10 @@ impl Default for DemoUi {
     }
 }
 
-impl DemoUi {
-    pub fn show(&mut self, ctx: &egui::Context) {
-        egui::Window::new("Demo").show(ctx, |ui| {
-            ui.heading("Olá, egui!");
-
-            let fps = 1.0 / ctx.input(|i| i.stable_dt).max(f32::EPSILON);
-
-            ui.label(format!("FPS: {fps:.0}"));
+impl SettingsUi {
+    pub fn show(&mut self, ctx: &egui::Context, frame_count: &u32) {
+        egui::Window::new("Settings").show(ctx, |ui| {
+            ui.label(format!("Frame count: {frame_count}"));
             ui.separator();
 
             ui.checkbox(&mut self.enabled, "Ativado");
@@ -50,12 +46,5 @@ impl DemoUi {
                 ui.label(format!("Cliques: {}", self.clicks));
             });
         });
-
-        egui::Window::new("Sobre")
-            .default_pos([320.0, 40.0])
-            .show(ctx, |ui| {
-                ui.label("Renderizado com egui + wgpu.");
-                ui.label("Arraste as janelas pelo título.");
-            });
     }
 }

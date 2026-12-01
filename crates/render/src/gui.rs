@@ -1,8 +1,8 @@
 use crate::context::GpuContext;
 
 pub struct EguiFrame {
-    pub paint_jobs: Vec<egui::ClippedPrimitive>,
-    pub textures_delta: egui::TexturesDelta,
+    pub paint_jobs: Vec<egui::ClippedPrimitive>, // vértices e índices, que estão na RAM
+    pub textures_delta: egui::TexturesDelta, // Transporta alterações em texturas que o egui produziu durante o frame, incluindo fontes, imagens e texturas atualizadas.
     pub pixels_per_point: f32,
 }
 
@@ -44,6 +44,7 @@ impl EguiPass {
         )
     }
 
+    // Verifica quais texturas precisam ser atualizadas.
     fn upload_textures(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &EguiFrame) {
         for (id, deltas) in &frame.textures_delta.set {
             for delta in deltas {

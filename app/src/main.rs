@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use render::Renderer;
 use winit::{
@@ -9,14 +9,14 @@ use winit::{
     window::Window,
 };
 
-use crate::{demo_ui::DemoUi, egui_host::EguiHost};
+use crate::{egui_host::EguiHost, settings_ui::SettingsUi};
 
-mod demo_ui;
 mod egui_host;
+mod settings_ui;
 
 fn main() {
     let event_loop = EventLoop::new().unwrap();
-    event_loop.set_control_flow(ControlFlow::Poll);
+    event_loop.set_control_flow(ControlFlow::Wait);
 
     let mut app = App::default();
     event_loop.run_app(&mut app).unwrap();
@@ -27,7 +27,9 @@ struct App {
     renderer: Option<Renderer>,
     window: Option<Arc<Window>>,
     egui: Option<EguiHost>,
-    demo: DemoUi,
+    settings_ui: SettingsUi,
+    next_repaint: Option<Instant>,
+    frame_count: u32,
 }
 
 impl App {
@@ -54,6 +56,21 @@ impl ApplicationHandler for App {
         self.renderer = Some(renderer);
     }
 
+    // decide quando deve renderizar
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        match self.next_repaint {
+            Some(t) if t <= Instant::now() => {
+                self.next_repaint = None;
+                if let Some(w) = &self.window {
+                    w.request_redraw();
+                }
+                event_loop.set_control_flow(ControlFlow::Wait);
+            }
+            Some(t) => event_loop.set_control_flow(ControlFlow::WaitUntil(t)),
+            None => event_loop.set_control_flow(ControlFlow::Wait),
+        }
+    }
+
     fn window_event(
         &mut self,
         event_loop: &winit::event_loop::ActiveEventLoop,
@@ -66,25 +83,37 @@ impl ApplicationHandler for App {
             return;
         };
 
-        let demo = &mut self.demo;
+        if let WindowEvent::RedrawRequested = event {
+            self.frame_count += 1;
 
-        egui.on_event(&window, &event);
+            let (frame, repaint_delay) = egui.run(window, |ui| {
+                self.settings_ui.show(ui.ctx(), &self.frame_count);
+            });
+
+            renderer.run(frame);
+
+            if repaint_delay.is_zero() {
+                window.request_redraw();
+            } else if let Some(t) = Instant::now().checked_add(repaint_delay) {
+                self.next_repaint = Some(t);
+            } else {
+                self.next_repaint = None; // Duration::MAX
+            }
+
+            return;
+        }
+
+        // a partir daqui lida apenas com eventos de input
+        let response = egui.on_event(window, &event);
+        if response.repaint {
+            window.request_redraw();
+        }
 
         match event {
-            WindowEvent::CloseRequested => {
-                println!("The close button was pressed; stopping");
-                event_loop.exit();
-            }
-            WindowEvent::RedrawRequested => {
-                let (frame, _repaint) = egui.run(window, |ui| {
-                    demo.show(ui.ctx());
-                });
-
-                renderer.run(frame);
-                window.request_redraw();
-            }
+            WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
                 renderer.resize(size.width, size.height);
+                window.request_redraw();
             }
             WindowEvent::KeyboardInput {
                 event:
