@@ -4,6 +4,7 @@ pub struct SettingsUi {
     clicks: u32,
     name: String,
     color: [f32; 3],
+    frame_count: u32,
 }
 
 impl Default for SettingsUi {
@@ -14,14 +15,15 @@ impl Default for SettingsUi {
             clicks: 0,
             name: String::from("egui"),
             color: [0.2, 0.6, 1.0],
+            frame_count: 0,
         }
     }
 }
 
 impl SettingsUi {
-    pub fn show(&mut self, ctx: &egui::Context, frame_count: &u32) {
+    pub fn show(&mut self, ctx: &egui::Context) {
         egui::Window::new("Settings").show(ctx, |ui| {
-            ui.label(format!("Frame count: {frame_count}"));
+            ui.label(format!("Frame count: {}", self.frame_count));
             ui.separator();
 
             ui.checkbox(&mut self.enabled, "Ativado");
@@ -46,5 +48,9 @@ impl SettingsUi {
                 ui.label(format!("Cliques: {}", self.clicks));
             });
         });
+    }
+
+    pub fn increment_frame_count(&mut self) {
+        self.frame_count += 1;
     }
 }

@@ -26,12 +26,11 @@ impl EguiHost {
         Self { ctx, state }
     }
 
-    /// Devolve true se o egui consumiu o evento (não repassar à câmera/jogo).
     pub fn on_event(&mut self, window: &Window, event: &WindowEvent) -> EventResponse {
         self.state.on_window_event(window, event)
     }
 
-    /// Roda a UI e devolve o frame pronto para o renderer + quando o egui quer repintar.
+    /// Roda a UI e devolve o frame pronto para o renderer
     pub fn run(
         &mut self,
         window: &Window,
