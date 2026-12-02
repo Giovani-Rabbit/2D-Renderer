@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use egui_winit::EventResponse;
 use render::EguiFrame;
@@ -6,6 +6,7 @@ use winit::{event::WindowEvent, window::Window};
 
 pub struct EguiHost {
     pub ctx: egui::Context,
+    pub repaint: Repaint,
     state: egui_winit::State,
 }
 
@@ -23,7 +24,11 @@ impl EguiHost {
 
         set_egui_visuals(&ctx);
 
-        Self { ctx, state }
+        Self {
+            ctx,
+            state,
+            repaint: Repaint::default(),
+        }
     }
 
     pub fn on_event(&mut self, window: &Window, event: &WindowEvent) -> EventResponse {
@@ -63,4 +68,36 @@ fn set_egui_visuals(ctx: &egui::Context) {
     };
 
     ctx.set_visuals(visuals);
+}
+
+#[derive(Default)]
+pub struct Repaint {
+    pub redraw: bool,
+    pub deadline: Option<Instant>,
+}
+
+impl Repaint {
+    pub fn request_after(&mut self, egui_d: Duration) {
+        if egui_d.is_zero() {
+            self.redraw = true;
+        } else if let Some(time) = Instant::now().checked_add(egui_d) {
+            self.deadline = Some(time);
+        } else {
+            self.deadline = None;
+        }
+    }
+
+    pub fn should_draw(&mut self) -> bool {
+        if let Some(t) = self.deadline {
+            if t <= Instant::now() {
+                self.deadline = None;
+                self.request_redraw();
+            }
+        }
+        std::mem::take(&mut self.redraw)
+    }
+
+    pub fn request_redraw(&mut self) {
+        self.redraw = true;
+    }
 }

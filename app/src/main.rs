@@ -1,7 +1,4 @@
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::sync::Arc;
 
 use render::Renderer;
 use winit::{
@@ -31,7 +28,6 @@ struct App {
     window: Option<Arc<Window>>,
     egui: Option<EguiHost>,
     settings_ui: SettingsUi,
-    repaint: Repaint,
 }
 
 impl App {
@@ -60,16 +56,18 @@ impl ApplicationHandler for App {
 
     // decide quando deve renderizar
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        if self.repaint.should_draw() {
-            if let Some(w) = &self.window {
-                w.request_redraw();
+        if let Some(egui) = &mut self.egui {
+            if egui.repaint.should_draw() {
+                if let Some(w) = &self.window {
+                    w.request_redraw();
+                }
             }
-        }
 
-        match self.repaint.deadline {
-            Some(t) => event_loop.set_control_flow(ControlFlow::WaitUntil(t)),
-            None => event_loop.set_control_flow(ControlFlow::Wait),
-        }
+            match egui.repaint.deadline {
+                Some(t) => event_loop.set_control_flow(ControlFlow::WaitUntil(t)),
+                None => event_loop.set_control_flow(ControlFlow::Wait),
+            }
+        };
     }
 
     fn window_event(
@@ -90,7 +88,7 @@ impl ApplicationHandler for App {
                 self.settings_ui.show(ui.ctx());
             });
 
-            self.repaint.request_after(repaint_delay);
+            egui.repaint.request_after(repaint_delay);
             renderer.run(frame);
 
             return;
@@ -118,37 +116,5 @@ impl ApplicationHandler for App {
             } => self.handle_key(event_loop, code, key_state.is_pressed()),
             _ => (),
         }
-    }
-}
-
-#[derive(Default)]
-struct Repaint {
-    redraw: bool,
-    deadline: Option<Instant>,
-}
-
-impl Repaint {
-    pub fn request_after(&mut self, egui_d: Duration) {
-        if egui_d.is_zero() {
-            self.redraw = true;
-        } else if let Some(time) = Instant::now().checked_add(egui_d) {
-            self.deadline = Some(time);
-        } else {
-            self.deadline = None;
-        }
-    }
-
-    pub fn should_draw(&mut self) -> bool {
-        if let Some(t) = self.deadline {
-            if t <= Instant::now() {
-                self.deadline = None;
-                self.request_redraw();
-            }
-        }
-        std::mem::take(&mut self.redraw)
-    }
-
-    pub fn request_redraw(&mut self) {
-        self.redraw = true;
     }
 }
