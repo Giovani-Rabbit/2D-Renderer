@@ -103,7 +103,6 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
                 renderer.resize(size.width, size.height);
-                window.request_redraw();
             }
             WindowEvent::KeyboardInput {
                 event:

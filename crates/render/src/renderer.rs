@@ -1,6 +1,10 @@
 use std::sync::Arc;
 
-use crate::{EguiPass, context::GpuContext, gui::EguiFrame};
+use crate::{
+    EguiPass,
+    context::{GpuContext, INDICES},
+    gui::EguiFrame,
+};
 
 pub struct Renderer {
     ctx: GpuContext,
@@ -75,7 +79,7 @@ impl Renderer {
             });
 
         {
-            let mut _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Render Pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &texture_view,
@@ -91,6 +95,14 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
+
+            let num_indices = INDICES.len() as u32;
+
+            render_pass.set_pipeline(&self.ctx.pipeline);
+            render_pass.set_vertex_buffer(0, self.ctx.vertex_buffer.slice(..));
+            render_pass
+                .set_index_buffer(self.ctx.indices_buffer.slice(..), wgpu::IndexFormat::Uint16);
+            render_pass.draw_indexed(0..num_indices, 0, 0..1);
         }
 
         let extra = self

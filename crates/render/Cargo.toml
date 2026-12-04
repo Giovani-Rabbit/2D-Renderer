@@ -8,3 +8,4 @@ wgpu = "30.0.0"
 egui = "0.36"
 egui-wgpu = "0.36"
 log = { workspace = true }
+bytemuck = { version = "1.25.2", feature = ["derive"] }
