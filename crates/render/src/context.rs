@@ -1,5 +1,4 @@
-use bytemuck::{Pod, Zeroable};
-use wgpu::util::DeviceExt;
+use crate::mesh::Vertex;
 
 pub struct GpuContext {
     pub instance: wgpu::Instance,
@@ -8,32 +7,7 @@ pub struct GpuContext {
     pub surface: wgpu::Surface<'static>,
     pub config: wgpu::SurfaceConfiguration,
     pub pipeline: wgpu::RenderPipeline,
-    pub vertex_buffer: wgpu::Buffer,
-    pub indices_buffer: wgpu::Buffer,
 }
-
-#[repr(C)]
-#[derive(Copy, Clone, Debug, Pod, Zeroable)]
-pub struct Vertex {
-    position: [f32; 3],
-}
-
-pub const VERTICES: &[Vertex] = &[
-    Vertex {
-        position: [-0.5, 0.5, 0.0],
-    },
-    Vertex {
-        position: [-0.5, -0.5, 0.0],
-    },
-    Vertex {
-        position: [0.5, -0.5, 0.0],
-    },
-    Vertex {
-        position: [0.5, 0.5, 0.0],
-    },
-];
-
-pub const INDICES: &[u16] = &[0, 1, 2, 0, 2, 3];
 
 impl GpuContext {
     pub async fn new(window: impl Into<wgpu::SurfaceTarget<'static>>, size: (u32, u32)) -> Self {
@@ -70,18 +44,6 @@ impl GpuContext {
             .copied()
             .unwrap_or(surface_caps.formats[0]);
 
-        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Create Vertex Buffer"),
-            contents: bytemuck::cast_slice(VERTICES),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-
-        let indices_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Create indices buffer"),
-            contents: bytemuck::cast_slice(INDICES),
-            usage: wgpu::BufferUsages::INDEX,
-        });
-
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: surface_format,
@@ -105,8 +67,6 @@ impl GpuContext {
             surface,
             config,
             pipeline,
-            vertex_buffer,
-            indices_buffer,
         }
     }
 
@@ -131,23 +91,13 @@ fn render_pipeline(
         source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
     });
 
-    let vertex_description = wgpu::VertexBufferLayout {
-        array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,
-        step_mode: wgpu::VertexStepMode::Vertex,
-        attributes: &[wgpu::VertexAttribute {
-            offset: 0,
-            shader_location: 0,
-            format: wgpu::VertexFormat::Float32x2,
-        }],
-    };
-
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Render Pipeline"),
         layout: Some(&render_pipeline_layout),
         vertex: wgpu::VertexState {
             module: &shader,
             entry_point: Some("vs_main"),
-            buffers: &[Some(vertex_description)],
+            buffers: &[Some(Vertex::layout())],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: Some(wgpu::FragmentState {

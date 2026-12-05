@@ -1,10 +1,6 @@
 use std::sync::Arc;
 
-use crate::{
-    EguiPass,
-    context::{GpuContext, INDICES},
-    gui::EguiFrame,
-};
+use crate::{EguiPass, MeshData, context::GpuContext, gui::EguiFrame, mesh::Mesh};
 
 pub struct Renderer {
     ctx: GpuContext,
@@ -34,8 +30,12 @@ impl Renderer {
         wgpu::SurfaceTarget::DisplayAndWindow(Box::new(t.clone()))
     }
 
-    pub fn run(&mut self, mut ui: EguiFrame) {
-        match self.render(&mut ui) {
+    pub fn create_mesh(&self, data: MeshData) -> Mesh {
+        Mesh::from_data(&self.ctx.device, data)
+    }
+
+    pub fn run(&mut self, mut ui: EguiFrame, mesh: &Mesh) {
+        match self.render(&mut ui, mesh) {
             FrameStatus::Drawn | FrameStatus::Skipped => {}
             FrameStatus::SurfaceLost => {
                 self.ctx
@@ -44,7 +44,7 @@ impl Renderer {
         }
     }
 
-    fn render(&mut self, ui: &mut EguiFrame) -> FrameStatus {
+    fn render(&mut self, ui: &mut EguiFrame, mesh: &Mesh) -> FrameStatus {
         let surface_texture = match self.ctx.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t)
             | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -96,13 +96,11 @@ impl Renderer {
                 multiview_mask: None,
             });
 
-            let num_indices = INDICES.len() as u32;
-
             render_pass.set_pipeline(&self.ctx.pipeline);
-            render_pass.set_vertex_buffer(0, self.ctx.vertex_buffer.slice(..));
-            render_pass
-                .set_index_buffer(self.ctx.indices_buffer.slice(..), wgpu::IndexFormat::Uint16);
-            render_pass.draw_indexed(0..num_indices, 0, 0..1);
+
+            render_pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
+            render_pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+            render_pass.draw_indexed(0..mesh.index_count, 0, 0..1);
         }
 
         let extra = self

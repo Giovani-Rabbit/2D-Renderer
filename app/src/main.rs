@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use render::Renderer;
+use render::{MeshData, Renderer};
 use winit::{
     application::ApplicationHandler,
     event::{KeyEvent, WindowEvent},
@@ -82,6 +82,8 @@ impl ApplicationHandler for App {
             return;
         };
 
+        let mesh = renderer.create_mesh(MeshData::quad());
+
         if let WindowEvent::RedrawRequested = event {
             let (frame, repaint_delay) = egui.run(window, |ui| {
                 self.settings_ui.increment_frame_count();
@@ -89,7 +91,7 @@ impl ApplicationHandler for App {
             });
 
             egui.repaint.request_after(repaint_delay);
-            renderer.run(frame);
+            renderer.run(frame, &mesh);
 
             return;
         }
