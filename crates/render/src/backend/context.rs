@@ -1,4 +1,7 @@
-use crate::mesh::Vertex;
+use crate::{
+    Vertex,
+    backend::{buffer::GeometryBuffer, geometry::Geometry, pipeline::ShapePipeline},
+};
 
 pub struct GpuContext {
     pub instance: wgpu::Instance,
@@ -6,7 +9,8 @@ pub struct GpuContext {
     pub queue: wgpu::Queue,
     pub surface: wgpu::Surface<'static>,
     pub config: wgpu::SurfaceConfiguration,
-    pub pipeline: wgpu::RenderPipeline,
+    pub pipelines: [wgpu::RenderPipeline; 2],
+    pub shapes: ShapeBackend,
 }
 
 impl GpuContext {
@@ -58,7 +62,10 @@ impl GpuContext {
 
         surface.configure(&device, &config);
 
-        let pipeline = render_pipeline(&device, surface_format);
+        let clear_surface = render_pipeline(&device, surface_format);
+        let shape_pipeline = ShapePipeline::new(&device, surface_format).pipeline;
+
+        let shape_backend = ShapeBackend::new(&device, surface_format);
 
         Self {
             instance,
@@ -66,7 +73,8 @@ impl GpuContext {
             queue,
             surface,
             config,
-            pipeline,
+            pipelines: [clear_surface, shape_pipeline],
+            shapes: shape_backend,
         }
     }
 
@@ -88,7 +96,7 @@ fn render_pipeline(
 
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("Create Shader Module"),
-        source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
+        source: wgpu::ShaderSource::Wgsl(include_str!("./shaders/shader.wgsl").into()),
     });
 
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -128,4 +136,64 @@ fn render_pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+pub struct ShapeBackend {
+    pipeline: ShapePipeline,
+    buffer: GeometryBuffer,
+}
+
+impl ShapeBackend {
+    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+        Self {
+            pipeline: ShapePipeline::new(device, format),
+            buffer: GeometryBuffer::new(device),
+        }
+    }
+
+    pub fn render(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: &wgpu::TextureView,
+        encoder: &mut wgpu::CommandEncoder,
+        geometry: &Geometry,
+    ) {
+        if geometry.indices.is_empty() {
+            return;
+        }
+
+        self.buffer.upload(device, queue, geometry);
+
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("Shape Pass"),
+
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+
+            pass.set_pipeline(self.pipeline.get());
+
+            pass.set_vertex_buffer(0, self.buffer.vertex_buffer().slice(..));
+            pass.set_index_buffer(
+                self.buffer.index_buffer().slice(..),
+                wgpu::IndexFormat::Uint32,
+            );
+
+            pass.draw_indexed(0..geometry.indices.len() as u32, 0, 0..1);
+        }
+    }
 }

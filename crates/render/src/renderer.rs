@@ -1,6 +1,10 @@
 use std::sync::Arc;
 
-use crate::{EguiPass, MeshData, context::GpuContext, gui::EguiFrame, mesh::Mesh};
+use crate::{
+    EguiPass, Vertex,
+    backend::{Geometry, GpuContext},
+    gui::EguiFrame,
+};
 
 pub struct Renderer {
     ctx: GpuContext,
@@ -30,12 +34,8 @@ impl Renderer {
         wgpu::SurfaceTarget::DisplayAndWindow(Box::new(t.clone()))
     }
 
-    pub fn create_mesh(&self, data: MeshData) -> Mesh {
-        Mesh::from_data(&self.ctx.device, data)
-    }
-
-    pub fn run(&mut self, mut ui: EguiFrame, mesh: &Mesh) {
-        match self.render(&mut ui, mesh) {
+    pub fn run(&mut self, mut ui: EguiFrame) {
+        match self.render(&mut ui) {
             FrameStatus::Drawn | FrameStatus::Skipped => {}
             FrameStatus::SurfaceLost => {
                 self.ctx
@@ -44,7 +44,7 @@ impl Renderer {
         }
     }
 
-    fn render(&mut self, ui: &mut EguiFrame, mesh: &Mesh) -> FrameStatus {
+    fn render(&mut self, ui: &mut EguiFrame) -> FrameStatus {
         let surface_texture = match self.ctx.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t)
             | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -96,12 +96,35 @@ impl Renderer {
                 multiview_mask: None,
             });
 
-            render_pass.set_pipeline(&self.ctx.pipeline);
-
-            render_pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
-            render_pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
-            render_pass.draw_indexed(0..mesh.index_count, 0, 0..1);
+            render_pass.set_pipeline(&self.ctx.pipelines[0]);
         }
+
+        let geometry = Geometry {
+            vertices: vec![
+                Vertex {
+                    position: [0.0, 0.5],
+                    color: [1.0, 0.0, 0.0, 1.0],
+                },
+                Vertex {
+                    position: [-0.5, -0.5],
+                    color: [0.0, 1.0, 0.0, 1.0],
+                },
+                Vertex {
+                    position: [0.5, -0.5],
+                    color: [0.0, 0.0, 1.0, 1.0],
+                },
+            ],
+
+            indices: vec![0, 1, 2],
+        };
+
+        self.ctx.shapes.render(
+            &self.ctx.device,
+            &self.ctx.queue,
+            &texture_view,
+            &mut encoder,
+            &geometry,
+        );
 
         let extra = self
             .egui

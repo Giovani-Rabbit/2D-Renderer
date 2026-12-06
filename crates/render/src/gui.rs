@@ -1,4 +1,4 @@
-use crate::context::GpuContext;
+use crate::backend::GpuContext;
 
 pub struct EguiFrame {
     pub paint_jobs: Vec<egui::ClippedPrimitive>, // vértices e índices, que estão na RAM
