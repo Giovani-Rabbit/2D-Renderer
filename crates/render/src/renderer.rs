@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::{
-    EguiPass, Vertex,
+    EguiPass,
     backend::{Geometry, GpuContext},
     gui::EguiFrame,
 };
@@ -34,8 +34,8 @@ impl Renderer {
         wgpu::SurfaceTarget::DisplayAndWindow(Box::new(t.clone()))
     }
 
-    pub fn run(&mut self, mut ui: EguiFrame) {
-        match self.render(&mut ui) {
+    pub fn run(&mut self, mut ui: EguiFrame, geometry: Geometry) {
+        match self.render(&mut ui, geometry) {
             FrameStatus::Drawn | FrameStatus::Skipped => {}
             FrameStatus::SurfaceLost => {
                 self.ctx
@@ -44,7 +44,7 @@ impl Renderer {
         }
     }
 
-    fn render(&mut self, ui: &mut EguiFrame) -> FrameStatus {
+    fn render(&mut self, ui: &mut EguiFrame, geometry: Geometry) -> FrameStatus {
         let surface_texture = match self.ctx.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t)
             | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -98,25 +98,6 @@ impl Renderer {
 
             render_pass.set_pipeline(&self.ctx.pipelines[0]);
         }
-
-        let geometry = Geometry {
-            vertices: vec![
-                Vertex {
-                    position: [0.0, 0.5],
-                    color: [1.0, 0.0, 0.0, 1.0],
-                },
-                Vertex {
-                    position: [-0.5, -0.5],
-                    color: [0.0, 1.0, 0.0, 1.0],
-                },
-                Vertex {
-                    position: [0.5, -0.5],
-                    color: [0.0, 0.0, 1.0, 1.0],
-                },
-            ],
-
-            indices: vec![0, 1, 2],
-        };
 
         self.ctx.shapes.render(
             &self.ctx.device,

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use render::Renderer;
+use render::{Geometry, Renderer, Vertex};
 use winit::{
     application::ApplicationHandler,
     event::{KeyEvent, WindowEvent},
@@ -88,8 +88,10 @@ impl ApplicationHandler for App {
                 self.settings_ui.show(ui.ctx());
             });
 
+            let triangle = create_triangle();
+
             egui.repaint.request_after(repaint_delay);
-            renderer.run(frame);
+            renderer.run(frame, triangle);
 
             return;
         }
@@ -115,5 +117,26 @@ impl ApplicationHandler for App {
             } => self.handle_key(event_loop, code, key_state.is_pressed()),
             _ => (),
         }
+    }
+}
+
+fn create_triangle() -> Geometry {
+    Geometry {
+        vertices: vec![
+            Vertex {
+                position: [0.0, 0.5],
+                color: [1.0, 0.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [-0.5, -0.5],
+                color: [0.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [0.5, -0.5],
+                color: [0.0, 0.0, 1.0, 1.0],
+            },
+        ],
+
+        indices: vec![0, 1, 2],
     }
 }
