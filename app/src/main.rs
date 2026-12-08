@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use render::{Geometry, Renderer, Vertex};
+use render::{Geometry, Renderer, Scene, Vertex};
 use winit::{
     application::ApplicationHandler,
     event::{KeyEvent, WindowEvent},
@@ -28,6 +28,7 @@ struct App {
     window: Option<Arc<Window>>,
     egui: Option<EguiHost>,
     settings_ui: SettingsUi,
+    scene: Scene,
 }
 
 impl App {
@@ -82,16 +83,17 @@ impl ApplicationHandler for App {
             return;
         };
 
+        let triangle = create_triangle();
+        self.scene.shapes = Some(triangle);
+
         if let WindowEvent::RedrawRequested = event {
             let (frame, repaint_delay) = egui.run(window, |ui| {
                 self.settings_ui.increment_frame_count();
                 self.settings_ui.show(ui.ctx());
             });
 
-            let triangle = create_triangle();
-
             egui.repaint.request_after(repaint_delay);
-            renderer.run(frame, triangle);
+            renderer.run(frame, &self.scene);
 
             return;
         }

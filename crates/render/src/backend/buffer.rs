@@ -1,86 +1,67 @@
-use super::geometry::Geometry;
+use bytemuck::Pod;
+use std::marker::PhantomData;
 
-pub struct GeometryBuffer {
-    vertex_buffer: wgpu::Buffer,
-    index_buffer: wgpu::Buffer,
-
-    vertex_capacity: u64,
-    index_capacity: u64,
+pub struct DynamicBuffer<T: Pod> {
+    buffer: wgpu::Buffer,
+    capacity: u64, // em bytes
+    len: u32,      // em elementos, do último write
+    usage: wgpu::BufferUsages,
+    label: &'static str,
+    _marker: PhantomData<T>,
 }
 
-impl GeometryBuffer {
-    pub fn new(device: &wgpu::Device) -> Self {
-        let vertex_capacity = 1024;
-        let index_capacity = 1024;
-
-        let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Vertex Buffer"),
-            size: vertex_capacity,
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Index Buffer"),
-            size: index_capacity,
-            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
+impl<T: Pod> DynamicBuffer<T> {
+    pub fn new(
+        device: &wgpu::Device,
+        label: &'static str,
+        usage: wgpu::BufferUsages,
+        initial_elements: u64,
+    ) -> Self {
+        let capacity = initial_elements * size_of::<T>() as u64;
         Self {
-            vertex_buffer,
-            index_buffer,
-            vertex_capacity,
-            index_capacity,
+            buffer: Self::alloc(device, label, usage, capacity),
+            capacity,
+            len: 0,
+            usage,
+            label,
+            _marker: PhantomData,
         }
     }
 
-    pub fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, geometry: &Geometry) {
-        let vertex_data = bytemuck::cast_slice(&geometry.vertices);
-
-        let index_data = bytemuck::cast_slice(&geometry.indices);
-
-        let vertex_size = vertex_data.len() as u64;
-        let index_size = index_data.len() as u64;
-
-        // Garante espaço suficiente para os vértices.
-        if vertex_size > self.vertex_capacity {
-            self.vertex_capacity = vertex_size.next_power_of_two();
-
-            self.vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("Vertex Buffer"),
-                size: self.vertex_capacity,
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-        }
-
-        // Garante espaço suficiente para os índices.
-        if index_size > self.index_capacity {
-            self.index_capacity = index_size.next_power_of_two();
-
-            self.index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("Index Buffer"),
-                size: self.index_capacity,
-                usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-        }
-
-        if !vertex_data.is_empty() {
-            queue.write_buffer(&self.vertex_buffer, 0, vertex_data);
-        }
-
-        if !index_data.is_empty() {
-            queue.write_buffer(&self.index_buffer, 0, index_data);
-        }
+    fn alloc(
+        device: &wgpu::Device,
+        label: &str,
+        usage: wgpu::BufferUsages,
+        size: u64,
+    ) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size,
+            usage: usage | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
     }
 
-    pub fn vertex_buffer(&self) -> &wgpu::Buffer {
-        &self.vertex_buffer
+    pub fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, data: &[T]) {
+        let bytes: &[u8] = bytemuck::cast_slice(data);
+        let needed = bytes.len() as u64;
+
+        if needed > self.capacity {
+            self.capacity = needed.next_power_of_two();
+            self.buffer = Self::alloc(device, self.label, self.usage, self.capacity);
+        }
+        if !bytes.is_empty() {
+            queue.write_buffer(&self.buffer, 0, bytes);
+        }
+        self.len = data.len() as u32;
     }
 
-    pub fn index_buffer(&self) -> &wgpu::Buffer {
-        &self.index_buffer
+    pub fn len(&self) -> u32 {
+        self.len
+    }
+
+    /// Só a parte realmente usada.
+    pub fn slice(&self) -> wgpu::BufferSlice<'_> {
+        self.buffer.slice(..self.len as u64 * size_of::<T>() as u64)
     }
 }

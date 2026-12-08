@@ -2,13 +2,14 @@ use std::sync::Arc;
 
 use crate::{
     EguiPass,
-    backend::{Geometry, GpuContext},
+    backend::{GpuContext, RenderStage, Scene, ShapeStage},
     gui::EguiFrame,
 };
 
 pub struct Renderer {
     ctx: GpuContext,
     target: Arc<dyn wgpu::DisplayAndWindowHandle>, // guarda janela + display juntos, para poder recriar a surface depois
+    shapes: ShapeStage,
     egui: EguiPass,
 }
 
@@ -26,16 +27,22 @@ impl Renderer {
         let target: Arc<dyn wgpu::DisplayAndWindowHandle> = window;
         let ctx = GpuContext::new(Self::surface_target(&target), size).await;
         let egui = EguiPass::new(&ctx.device, ctx.config.format);
+        let shapes = ShapeStage::new(&ctx.device, ctx.config.format);
 
-        Self { ctx, target, egui }
+        Self {
+            ctx,
+            target,
+            shapes,
+            egui,
+        }
     }
 
     fn surface_target(t: &Arc<dyn wgpu::DisplayAndWindowHandle>) -> wgpu::SurfaceTarget<'static> {
         wgpu::SurfaceTarget::DisplayAndWindow(Box::new(t.clone()))
     }
 
-    pub fn run(&mut self, mut ui: EguiFrame, geometry: Geometry) {
-        match self.render(&mut ui, geometry) {
+    pub fn run(&mut self, mut ui: EguiFrame, scene: &Scene) {
+        match self.render(&mut ui, scene) {
             FrameStatus::Drawn | FrameStatus::Skipped => {}
             FrameStatus::SurfaceLost => {
                 self.ctx
@@ -44,7 +51,7 @@ impl Renderer {
         }
     }
 
-    fn render(&mut self, ui: &mut EguiFrame, geometry: Geometry) -> FrameStatus {
+    fn render(&mut self, ui: &mut EguiFrame, scene: &Scene) -> FrameStatus {
         let surface_texture = match self.ctx.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t)
             | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -71,6 +78,9 @@ impl Renderer {
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
 
+        self.shapes
+            .prepare(&self.ctx.device, &self.ctx.queue, &scene);
+
         let mut encoder = self
             .ctx
             .device
@@ -96,16 +106,8 @@ impl Renderer {
                 multiview_mask: None,
             });
 
-            render_pass.set_pipeline(&self.ctx.pipelines[0]);
+            self.shapes.draw(&mut render_pass);
         }
-
-        self.ctx.shapes.render(
-            &self.ctx.device,
-            &self.ctx.queue,
-            &texture_view,
-            &mut encoder,
-            &geometry,
-        );
 
         let extra = self
             .egui
