@@ -53,6 +53,9 @@ impl ApplicationHandler for App {
         self.egui = Some(EguiHost::new(&window));
         self.window = Some(window);
         self.renderer = Some(renderer);
+
+        let triangle = create_triangle();
+        self.scene.shapes = Some(triangle);
     }
 
     // decide quando deve renderizar
@@ -82,9 +85,6 @@ impl ApplicationHandler for App {
         else {
             return;
         };
-
-        let triangle = create_triangle();
-        self.scene.shapes = Some(triangle);
 
         if let WindowEvent::RedrawRequested = event {
             let (frame, repaint_delay) = egui.run(window, |ui| {
